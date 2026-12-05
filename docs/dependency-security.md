@@ -1,5 +1,13 @@
 # Dependency security review
 
+## Additional Firebase CLI fixes: 2026-12-05
+
+PR #51 is merged. The root CLI has since been reviewed against upstream releases: Firebase CLI 15.34.2 removes the vulnerable chokidar 3 / braces chain, 15.37.0 updates the MCP SDK, and 15.38.0 fixes secret values in debug logs. Updated the root CLI to 15.38.1, MCP SDK to 1.32.2, Hono to 4.13.23 (including GHSA-656w-x92q-369m), and Hono Node adapter to 2.1.11 (GHSA-8wcc-wqxr-28qp, GHSA-qhm2-7mpr-ghjp). Chokidar 4.0.3 and readdirp 4.1.2 follow the CLI's new dependencies. Removed unreachable packages including braces and basic-ftp; removed the obsolete basic-ftp override, retaining the patched UUID override.
+
+- The npm registry is unavailable in the editing environment. Updated package entries were cross-checked against two independent public lockfiles for matching npm tarball URLs, integrity hashes and dependency metadata; the CLI release notes establish the intended upstream fixes. Kept other existing resolved versions rather than replacing the entire lockfile. Static dependency graph traversal found no missing required dependencies; pruned 49 unreachable entries. Clean npm installation and runtime smoke tests remain necessary before merge.
+- Remaining: the published CLI lockfile metadata still declares glob 10.x and Pub/Sub 5.x; retain the previous glob/minimatch and OpenTelemetry risk assessment. Tar 7.x remains affected on Node without native zstd; use Node 24 for CLI operations. No forced cross-major overrides, alert dismissals or deployment. Functions and Flutter are unchanged.
+- Sources: [Firebase CLI releases](https://github.com/firebase/firebase-tools/releases), [Hono releases](https://github.com/honojs/hono/releases), [Hono Node server releases](https://github.com/honojs/node-server/releases).
+
 ## Follow-up dependency review: 2026-12-05
 
 | Package / location | Decision |
