@@ -1,5 +1,18 @@
 # Dependency security review
 
+## Follow-up dependency review: 2026-12-05
+
+| Package / location | Decision |
+| --- | --- |
+| `cross-spawn` (root Firebase CLI) | Updated 7.0.6 to 7.1.2, within all parent ranges. Windows command/argument injection fixes: GHSA-w3gc-668g-rf8f, GHSA-ghv9-86vm-4v8m and GHSA-m6qr-m48x-3xhh. Functions already patched in #48. |
+| `@fastify/busboy` (Functions) | Updated 3.2.2 to 3.2.6 within Firebase Admin's ^3.0.0 range, addressing [CVE-2026-128835](https://github.com/fastify/busboy/security/advisories/GHSA-pvmq-3jr9-v5qh) (multipart denial of service). No multipart endpoint in the current signup trigger; preventive patch. |
+| `ws`, `websocket-driver`, `fast-xml-parser` | Confirmed the patched versions from merged PRs #47–#50 in the applicable lockfiles. |
+| `glob`, `minimatch` | Retained prior applicability decision below: no identified untrusted patterns or cancellation-budget traversal; fixed releases require incompatible major changes. |
+| `tar` (root CLI, 7.5.22) | [CVE-2026-140241](https://github.com/advisories/GHSA-72fp-85cc-g945) affects archive extraction on Node without native zstd support. Fix requires tar 8; Firebase CLI and node-gyp require tar 7. Use a supported Node release with native zstd (e.g. Node 24) and trusted archives; update parent packages when compatible. Not present in the Functions tree. |
+| `@opentelemetry/core`, `braces` | Retained earlier documented CLI-only findings pending compatible upstream updates; not independently re-audited. |
+
+Only two lockfile package entries changed. The cross-spawn package metadata matches the already-merged Functions update; busboy metadata matches the upstream Firebase Admin lockfile. No manifests, Flutter code, Cloud Function logic, or deployment settings changed. GitHub MCP does not expose the live Dependabot alert inventory. Static comparison passed; clean installs, Functions tests/lint, Firebase CLI smoke and fresh audits were not executed. No alerts dismissed or deployment performed.
+
 ## Current Dependabot review: 2026-11-02
 
 Reviewed all six open alerts on GitHub and traced their dependency call sites.
