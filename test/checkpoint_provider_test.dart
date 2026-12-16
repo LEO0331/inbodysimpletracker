@@ -101,14 +101,12 @@ void main() {
     },
   );
 
-  test('failed metadata save cleans up copied video', () async {
+  test('uncertain metadata save retains copied video', () async {
     when(
       () => metadata.saveCheckpoint('user', any()),
     ).thenThrow(StateError('offline'));
     await expectLater(save(), throwsA(isA<CheckpointOperationException>()));
-    verify(
-      () => videos.deleteVideo(fallback.localVideoPath, checkpointId: 'id'),
-    ).called(1);
+    verifyNever(() => videos.deleteVideo(fallback.localVideoPath, checkpointId: 'id'));
     expect(provider.isSaving, isFalse);
   });
 
@@ -365,7 +363,7 @@ void main() {
     },
   );
 
-  test('save failure reports failed local cleanup', () async {
+  test('uncertain save does not attempt destructive cleanup', () async {
     when(
       () => metadata.saveCheckpoint('user', any()),
     ).thenThrow(StateError('offline'));
@@ -378,10 +376,11 @@ void main() {
         isA<CheckpointOperationException>().having(
           (e) => e.message,
           'message',
-          contains('may remain'),
+          contains('retained'),
         ),
       ),
     );
+    verifyNever(() => videos.deleteVideo(any(), checkpointId: any(named: 'checkpointId')));
     expect(provider.checkpoints, isEmpty);
   });
 

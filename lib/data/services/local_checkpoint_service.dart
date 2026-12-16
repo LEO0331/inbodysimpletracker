@@ -6,10 +6,10 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/training_checkpoint.dart';
-import 'checkpoint_service.dart';
+import 'checkpoint_repository.dart';
 
 /// Device-only records. This service never accesses Firebase.
-class LocalCheckpointService extends CheckpointService {
+class LocalCheckpointService implements CheckpointRepository {
   LocalCheckpointService(this.directory);
 
   final Directory directory;
