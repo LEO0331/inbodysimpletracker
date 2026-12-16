@@ -32,8 +32,6 @@ jobs:
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
           flutter config --jdk-dir="$JAVA_HOME_21_X64"
       - run: flutter pub get --enforce-lockfile
-      - name: Install pinned Flutter Android build SDK
-        run: sdkmanager --install 'platforms;android-36' 'ndk;28.2.13676358'
       - name: Enable emulator KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -41,10 +39,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          api-level: 35
+          # The action initializes sdkmanager and accepts SDK licenses first.
+          api-level: 36
+          system-image-api-level: 35
+          ndk: '28.2.13676358'
           arch: x86_64
           target: google_apis
-          script: flutter test --no-pub integration_test/health_vault_native_test.dart -d emulator-5554
+          script: |
+            test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+            test -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
+            flutter test --no-pub integration_test/health_vault_native_test.dart -d emulator-5554
       - name: Require unchanged Android build configuration and lockfile
         if: always()
         run: git diff --exit-code -- android/settings.gradle.kts android/app/build.gradle.kts android/gradle.properties android/gradle/wrapper/gradle-wrapper.properties pubspec.lock

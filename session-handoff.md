@@ -4,3 +4,5 @@ PR #53 remains draft. Read AGENTS.md, docs/engineering-readiness.md and feature_
 - CI fix: golden baselines recovered from synthetic CI output and checked in, bootstrap removed. Verify new head, full Flutter tests, mutation smoke and web build; native acceptance remains separate.
 
 - 7573f63 passed all 284 active Flutter tests but mutation smoke exposed a masked zero-boundary mutant. Android failed before native test execution due to AGP binary API mismatch. Follow-up changes strengthen mutation checks and align Android build versions with pinned Flutter template; check latest engineering and native workflows. No aggregate gate or native release flag relaxation.
+
+- Engineering quality fully green at 6295432 (run 49736294395). Native setup failed with sdkmanager not found; fixed by letting the pinned emulator action install the required SDK and NDK after setting up its own PATH/licenses. Recheck native build and test on new head; physical-device validation remains mandatory.
