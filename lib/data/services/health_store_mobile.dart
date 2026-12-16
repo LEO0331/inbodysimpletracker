@@ -908,7 +908,7 @@ void validateHealthRow(String table, Map<String, Object?> row) {
         observation.end.isBefore(observation.start) ||
         observation.syncVersion < 0 ||
         observation.offsetMinutes.abs() > 1440 ||
-        (observation.value != null && !observation.value!.isFinite)) {
+        (observation.value != null && (!observation.value!.isFinite || observation.value! < 0))) {
       throw const FormatException('Invalid observation.');
     }
   } else if (table == 'batches') {

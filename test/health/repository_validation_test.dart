@@ -54,6 +54,9 @@ void main() {
       throwsFormatException,
     );
   });
+  test('rejects negative quantitative observations', () {
+    expect(() => validateHealthRow('observations', sample()..['value'] = -1), throwsFormatException);
+  });
   test('rejects nonfinite values, unknown metrics and excessive offsets', () {
     expect(
       () => validateHealthRow('observations', sample()..['value'] = double.nan),

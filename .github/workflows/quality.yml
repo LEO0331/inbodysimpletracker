@@ -28,6 +28,8 @@ jobs:
       - run: dart run tool/check_architecture.dart
       - run: flutter analyze --fatal-infos --fatal-warnings --no-pub
       - run: flutter test --no-pub --coverage
+      - run: python3 tool/mutation_smoke.py
+      - run: dart run tool/codemod_report_parser.dart
       - name: Format baseline (advisory during migration)
         run: dart format --output=none --set-exit-if-changed lib test tool integration_test patrol_test
         continue-on-error: true
@@ -82,8 +84,28 @@ jobs:
       - run: npm run lint
       - name: Functions production dependency audit
         run: npm audit --omit=dev --audit-level=high
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Bounded TLA+ model
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          echo "bee4a54f3ee3d4afc347c3240ec2d9e93b075104  $RUNNER_TEMP/tla2tools.jar" | sha1sum -c -
+          cd formal
+          java -jar "$RUNNER_TEMP/tla2tools.jar" -workers 1 -config VaultProtocols.cfg VaultProtocols.tla
+      - name: SMT report constraints
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          result="$(z3 formal/measurement.smt2)"
+          printf '%s\n' "$result"
+          test "$result" = "$(printf 'unsat\nunsat')"
   required-quality:
-    needs: [flutter, firebase, functions]
+    needs: [flutter, firebase, functions, formal]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -91,4 +113,5 @@ jobs:
           FLUTTER: ${{ needs.flutter.result }}
           FIREBASE: ${{ needs.firebase.result }}
           FUNCTIONS: ${{ needs.functions.result }}
-        run: test "$FLUTTER" = success && test "$FIREBASE" = success && test "$FUNCTIONS" = success
+          FORMAL: ${{ needs.formal.result }}
+        run: test "$FLUTTER" = success && test "$FIREBASE" = success && test "$FUNCTIONS" = success && test "$FORMAL" = success

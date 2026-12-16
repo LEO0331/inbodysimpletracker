@@ -1,0 +1,36 @@
+name: Native synthetic acceptance
+on:
+  pull_request:
+    paths:
+      - 'integration_test/**'
+      - '.github/workflows/native-validation.yml'
+      - 'lib/data/services/health_*'
+      - 'android/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-vault:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          script: flutter test --no-pub integration_test/health_vault_native_test.dart -d emulator-5554
