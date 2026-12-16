@@ -1,20 +1,18 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:inbodysimpletracker/data/models/inbody_report.dart';
+import 'package:crypto/crypto.dart';
+import '../models/inbody_report.dart';
 
+String reportDocumentId(String uid, InbodyReport report) {
+  if (!report.isValid) throw const FormatException('Invalid report.');
+  return sha256.convert(utf8.encode(jsonEncode([uid, report.reportDate.toUtc().microsecondsSinceEpoch, report.weight, report.bodyFatPercent, report.muscleMass, report.visceralFat]))).toString();
+}
 class FirestoreService {
   final FirebaseFirestore _db;
-
-  FirestoreService({FirebaseFirestore? db})
-      : _db = db ?? FirebaseFirestore.instance;
-
+  FirestoreService({FirebaseFirestore? db}) : _db = db ?? FirebaseFirestore.instance;
   Future<void> addReport(String uid, InbodyReport report) async {
-    await _db.collection("users").doc(uid).collection("reports").add(report.toMap());
+    final id = reportDocumentId(uid, report);
+    await _db.collection('users').doc(uid).collection('reports').doc(id).set(report.toMap());
   }
-
-  Stream<List<InbodyReport>> getReports(String uid) {
-    return _db.collection("users").doc(uid).collection("reports")
-      .orderBy("reportDate", descending: true)
-      .snapshots()
-      .map((snapshot) => snapshot.docs.map((doc) => InbodyReport.fromMap(doc.id, doc.data())).toList());
-  }
+  Stream<List<InbodyReport>> getReports(String uid) => _db.collection('users').doc(uid).collection('reports').orderBy('reportDate', descending: true).snapshots().map((snapshot) => snapshot.docs.map((doc) => InbodyReport.tryValidated(doc.id, doc.data())).whereType<InbodyReport>().toList());
 }

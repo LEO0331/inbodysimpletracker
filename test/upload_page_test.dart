@@ -80,20 +80,20 @@ void main() {
   }
 
   group('UploadPage Comprehensive Tests', () {
-    testWidgets('Should handle successful image OCR and auto-save', (
+    testWidgets('Should handle successful image OCR and review and save', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockOcrText = 'Weight 75.5kg Body Fat 18.2% Muscle Mass 38.0kg';
+      final mockOcrText = '2026-01-01 10:00 Weight 75.5kg Body Fat 18.2% Muscle Mass 38.0kg Visceral Fat 5';
       when(
         () => mockFileService.recognizeImage(any(), any()),
       ).thenAnswer((_) async => mockOcrText);
-      when(
-        () => mockReportsCollection.add(any()),
-      ).thenAnswer((_) async => _MockDocumentReference());
+      final doc = _MockDocumentReference();
+      when(() => mockReportsCollection.doc(any())).thenReturn(doc);
+      when(() => doc.set(any())).thenAnswer((_) async {});
 
       await tester.pumpWidget(createWidgetToTest());
 
@@ -101,15 +101,18 @@ void main() {
       await state.processImageBytes(Uint8List(10), 'test.jpg');
 
       await tester.pumpAndSettle();
+      verifyNever(() => doc.set(any()));
+      await tester.tap(find.text('confirm'));
+      await tester.pumpAndSettle();
 
       expect(
         find.text('The data has been successfully saved to the cloud.'),
         findsOneWidget,
       );
-      verify(() => mockReportsCollection.add(any())).called(1);
+      verify(() => doc.set(any())).called(1);
     });
 
-    testWidgets('Should auto-save Chinese InBody 270 OCR metrics', (
+    testWidgets('Should review and save Chinese InBody 270 OCR metrics', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1200, 1600);
@@ -126,9 +129,9 @@ void main() {
       when(
         () => mockFileService.recognizeImage(any(), any()),
       ).thenAnswer((_) async => mockOcrText);
-      when(
-        () => mockReportsCollection.add(any()),
-      ).thenAnswer((_) async => _MockDocumentReference());
+      final doc = _MockDocumentReference();
+      when(() => mockReportsCollection.doc(any())).thenReturn(doc);
+      when(() => doc.set(any())).thenAnswer((_) async {});
 
       await tester.pumpWidget(createWidgetToTest());
 
@@ -137,8 +140,11 @@ void main() {
 
       await tester.pumpAndSettle();
 
+      verifyNever(() => doc.set(any()));
+      await tester.tap(find.text('confirm'));
+      await tester.pumpAndSettle();
       final savedReport =
-          verify(() => mockReportsCollection.add(captureAny())).captured.single
+          verify(() => doc.set(captureAny())).captured.single
               as Map<String, dynamic>;
       expect(savedReport['weight'], 71.3);
       expect(savedReport['bodyFatPercent'], 30.1);
@@ -154,20 +160,20 @@ void main() {
       );
     });
 
-    testWidgets('Should handle successful PDF extraction and auto-save', (
+    testWidgets('Should handle successful PDF extraction and review and save', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      final mockPdfText = 'Weight 80.0kg Body Fat 20.0% Muscle Mass 40.0kg';
+      final mockPdfText = '2026-01-01 10:00 Weight 80.0kg Body Fat 20.0% Muscle Mass 40.0kg Visceral Fat 5';
       when(
         () => mockFileService.extractPdfText(any()),
       ).thenAnswer((_) async => mockPdfText);
-      when(
-        () => mockReportsCollection.add(any()),
-      ).thenAnswer((_) async => _MockDocumentReference());
+      final doc = _MockDocumentReference();
+      when(() => mockReportsCollection.doc(any())).thenReturn(doc);
+      when(() => doc.set(any())).thenAnswer((_) async {});
 
       await tester.pumpWidget(createWidgetToTest());
 
@@ -175,12 +181,15 @@ void main() {
       await state.processPdf(Uint8List(10));
 
       await tester.pumpAndSettle();
+      verifyNever(() => doc.set(any()));
+      await tester.tap(find.text('confirm'));
+      await tester.pumpAndSettle();
 
       expect(
         find.text('The data has been successfully saved to the cloud.'),
         findsOneWidget,
       );
-      verify(() => mockReportsCollection.add(any())).called(1);
+      verify(() => doc.set(any())).called(1);
     });
 
     testWidgets('Should show manual entry if OCR text has no metrics', (

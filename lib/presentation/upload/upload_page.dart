@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,7 @@ import 'dart:developer' as developer;
 import '../../logic/providers/mqtt_provider.dart';
 import '../../logic/providers/auth_provider.dart';
 import '../../data/models/inbody_report.dart';
+import '../../data/services/firestore_service.dart';
 import '../../core/utils/inbody_parser.dart';
 import '../../core/services/file_service.dart';
 
@@ -27,6 +29,7 @@ class UploadPageState extends State<UploadPage> {
   String _extractedText = "";
   Map<String, dynamic> _parsedMetrics = {};
   bool _isProcessing = false;
+  bool _reviewOpen = false;
   String? _selectedFileName;
   bool _isPdf = false;
 
@@ -46,6 +49,7 @@ class UploadPageState extends State<UploadPage> {
       withData: true, // needed for web to get bytes
     );
 
+    if (!mounted) return;
     if (result != null && result.files.isNotEmpty) {
       final file = result.files.first;
       final bytes = file.bytes;
@@ -71,200 +75,86 @@ class UploadPageState extends State<UploadPage> {
     }
   }
 
-  // ===== Process image on all platforms =====
   @visibleForTesting
-  Future<void> processImageBytes(Uint8List bytes, String? filePath) async {
-    setState(() => _isProcessing = true);
-
+  Future<void> processImageBytes(Uint8List bytes, String? filePath) =>
+      _extract(() => _fileService.recognizeImage(bytes, filePath));
+  @visibleForTesting
+  Future<void> processPdf(Uint8List bytes) =>
+      _extract(() => _fileService.extractPdfText(bytes));
+  Future<void> _extract(Future<String> Function() extract) async {
+    if (!mounted || _isProcessing || _reviewOpen) return;
+    setState(() { _isProcessing = true; _parsedMetrics = {}; _extractedText = ''; });
+    final owner = context.read<AuthProvider>().user?.uid;
     try {
-      String recognizedText = await _fileService.recognizeImage(
-        bytes,
-        filePath,
-      );
-
+      final text = await extract();
+      if (!mounted || context.read<AuthProvider>().user?.uid != owner) return;
       setState(() {
-        _extractedText = recognizedText.isNotEmpty
-            ? recognizedText
-            : "No text recognized. Please use manual entry.";
+        _extractedText = text.isEmpty ? 'No text recognized. Please use manual entry.' : text;
+        _parsedMetrics = InbodyParser.parseCandidate(text);
       });
-
-      if (recognizedText.isNotEmpty) {
-        final metrics = InbodyParser.parse(recognizedText);
-        setState(() => _parsedMetrics = metrics);
-
-        // If we got useful data, auto-save
-        if (metrics["weight"] != 0.0 ||
-            metrics["bodyFatPercent"] != 0.0 ||
-            metrics["muscleMass"] != 0.0) {
-          await _saveReportToFirestore(metrics);
-        } else {
-          // Parsed but no useful metrics → show manual input
-          _showManualInputDialog();
-        }
-      } else {
-        // No text → manual entry
-        _showManualInputDialog();
-      }
-    } catch (e) {
-      developer.log("OCR Error", error: e, name: "upload_page");
-      setState(() {
-        _extractedText = "OCR failed: $e\nPlease use manual entry.";
-      });
-      _showManualInputDialog();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _extractedText = 'Extraction failed. Please use manual entry.');
+      developer.log('report_extraction_failed', name: 'upload_page');
     } finally {
-      setState(() => _isProcessing = false);
+      if (mounted) setState(() => _isProcessing = false);
     }
+    if (mounted && context.read<AuthProvider>().user?.uid == owner) unawaited(_showManualInputDialog());
   }
 
-  // ===== Process PDF using Syncfusion (works on web + mobile) =====
-  @visibleForTesting
-  Future<void> processPdf(Uint8List bytes) async {
-    setState(() => _isProcessing = true);
-
-    try {
-      String extractedText = await _fileService.extractPdfText(bytes);
-
-      setState(() {
-        _extractedText = extractedText.isNotEmpty
-            ? extractedText
-            : "No text found in PDF. Please use manual entry.";
-      });
-
-      if (extractedText.isNotEmpty) {
-        final metrics = InbodyParser.parse(extractedText);
-        setState(() => _parsedMetrics = metrics);
-
-        if (metrics["weight"] != 0.0 ||
-            metrics["bodyFatPercent"] != 0.0 ||
-            metrics["muscleMass"] != 0.0) {
-          await _saveReportToFirestore(metrics);
-        } else {
-          _showManualInputDialog();
-        }
-      } else {
-        _showManualInputDialog();
-      }
-    } catch (e) {
-      developer.log("PDF Extract Error", error: e, name: "upload_page");
-      setState(() {
-        _extractedText = "PDF extraction failed: $e\nPlease use manual entry.";
-      });
-      _showManualInputDialog();
-    } finally {
-      setState(() => _isProcessing = false);
-    }
-  }
-
-  // ===== Manual input dialog (fallback) =====
   Future<void> _showManualInputDialog() async {
-    final weightController = TextEditingController(
-      text: _parsedMetrics["weight"]?.toString(),
-    );
-    final fatController = TextEditingController(
-      text: _parsedMetrics["bodyFatPercent"]?.toString(),
-    );
-    final muscleController = TextEditingController(
-      text: _parsedMetrics["muscleMass"]?.toString(),
-    );
-    final visceralController = TextEditingController(
-      text: _parsedMetrics["visceralFat"]?.toString(),
-    );
-
-    return showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text("Manual Input"),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildManualTextField(
-                weightController,
-                "weight (kg)",
-                Icons.monitor_weight,
-              ),
-              _buildManualTextField(
-                fatController,
-                "bodyFatPercent (%)",
-                Icons.pie_chart,
-              ),
-              _buildManualTextField(
-                muscleController,
-                "muscleMass (kg)",
-                Icons.fitness_center,
-              ),
-              _buildManualTextField(
-                visceralController,
-                "visceralFat",
-                Icons.opacity,
-              ),
+    if (_reviewOpen || _isProcessing || !mounted) return;
+    _reviewOpen = true;
+    final owner = context.read<AuthProvider>().user?.uid;
+    final keys = ['weight', 'bodyFatPercent', 'muscleMass', 'visceralFat', 'reportDate'];
+    final controllers = {for (final key in keys) key: TextEditingController(text: _parsedMetrics[key]?.toString() ?? '')};
+    bool saving = false;
+    String? error;
+    try {
+      await showDialog<void>(
+        context: context, barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, update) => PopScope(
+          canPop: !saving,
+          child: AlertDialog(
+            title: const Text('Manual Input'),
+            content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('Review all measurements and the report date before saving. Missing values must be entered, not guessed.'),
+              _buildManualTextField(controllers['weight']!, 'weight (kg)', Icons.monitor_weight),
+              _buildManualTextField(controllers['bodyFatPercent']!, 'bodyFatPercent (%)', Icons.pie_chart),
+              _buildManualTextField(controllers['muscleMass']!, 'muscleMass (kg)', Icons.fitness_center),
+              _buildManualTextField(controllers['visceralFat']!, 'visceralFat', Icons.opacity),
+              TextField(controller: controllers['reportDate'], decoration: const InputDecoration(labelText: 'Report date (YYYY-MM-DD HH:mm)')),
+              if (error != null) Text(error!),
+            ])),
+            actions: [
+              TextButton(onPressed: saving ? null : () => Navigator.pop(dialogContext), child: const Text('cancel')),
+              ElevatedButton(onPressed: saving ? null : () async {
+                final metrics = {for (final key in keys) key: controllers[key]!.text.trim()};
+                final report = InbodyReport.tryValidated('', metrics);
+                if (report == null || owner == null || !mounted || context.read<AuthProvider>().user?.uid != owner) {
+                  update(() => error = 'Check the date, all measurements and your signed-in account.');
+                  return;
+                }
+                update(() { saving = true; error = null; });
+                try {
+                  await FirestoreService(db: widget.firestore).addReport(owner, report);
+                  if (!mounted || !dialogContext.mounted) return;
+                  if (context.read<AuthProvider>().user?.uid != owner) { Navigator.pop(dialogContext); return; }
+                  setState(() => _parsedMetrics = {...report.toMap(), 'reportDate': report.reportDate.toIso8601String()});
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The data has been successfully saved to the cloud.')));
+                  Navigator.pop(dialogContext);
+                } catch (_) {
+                  developer.log('report_save_failed', name: 'upload_page');
+                  if (dialogContext.mounted) update(() { saving = false; error = 'Save not confirmed. Retry the same reviewed values.'; });
+                }
+              }, child: Text(saving ? 'Saving…' : 'confirm')),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("cancel"),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final metrics = {
-                "weight": double.tryParse(weightController.text) ?? 0.0,
-                "bodyFatPercent": double.tryParse(fatController.text) ?? 0.0,
-                "muscleMass": double.tryParse(muscleController.text) ?? 0.0,
-                "visceralFat": double.tryParse(visceralController.text) ?? 0.0,
-                "reportDate": DateTime.now().toIso8601String(),
-              };
-              setState(() {
-                _parsedMetrics = metrics;
-              });
-              await _saveReportToFirestore(metrics);
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: const Text("confirm"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ===== Save to Firestore =====
-  Future<void> _saveReportToFirestore(Map<String, dynamic> metrics) async {
-    final auth = Provider.of<AuthProvider>(context, listen: false);
-    final messenger = ScaffoldMessenger.of(context);
-    if (auth.user == null) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("please login to save reports")),
+        )),
       );
-      return;
-    }
-
-    try {
-      final report = InbodyReport(
-        id: '',
-        reportDate: DateTime.parse(metrics["reportDate"]),
-        weight: (metrics["weight"] as num).toDouble(),
-        bodyFatPercent: (metrics["bodyFatPercent"] as num).toDouble(),
-        muscleMass: (metrics["muscleMass"] as num).toDouble(),
-        visceralFat: (metrics["visceralFat"] as num).toDouble(),
-      );
-
-      await (widget.firestore ?? FirebaseFirestore.instance)
-          .collection("users")
-          .doc(auth.user!.uid)
-          .collection("reports")
-          .add(report.toMap());
-
-      if (mounted) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text("The data has been successfully saved to the cloud."),
-          ),
-        );
-      }
-    } catch (e) {
-      developer.log("Firestore Save Error", error: e, name: "upload_page");
+    } finally {
+      for (final controller in controllers.values) { controller.dispose(); }
+      _reviewOpen = false;
     }
   }
 
@@ -419,7 +309,7 @@ class UploadPageState extends State<UploadPage> {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.edit),
                   label: const Text("Manual Entry"),
-                  onPressed: _showManualInputDialog,
+                  onPressed: _isProcessing ? null : _showManualInputDialog,
                 ),
               ],
             ),
@@ -624,7 +514,7 @@ class UploadPageState extends State<UploadPage> {
       padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
         controller: controller,
-        autofocus: true,
+        autofocus: false,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: InputDecoration(
           labelText: label,

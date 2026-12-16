@@ -50,13 +50,14 @@ void main() {
       when(
         () => mockUserDoc.collection("reports"),
       ).thenReturn(mockReportsCollection);
-      when(
-        () => mockReportsCollection.add(any()),
-      ).thenAnswer((_) async => MockDocumentReference());
+      final doc = MockDocumentReference();
+      when(() => mockReportsCollection.doc(any())).thenReturn(doc);
+      when(() => doc.set(any())).thenAnswer((_) async {});
 
       await firestoreService.addReport("uid_123", report);
 
-      verify(() => mockReportsCollection.add(any())).called(1);
+      verify(() => mockReportsCollection.doc(reportDocumentId('uid_123', report))).called(1);
+      verify(() => doc.set(any())).called(1);
     });
 
     test('getReports should return a stream of InbodyReport lists', () async {
