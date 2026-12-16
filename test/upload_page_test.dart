@@ -211,6 +211,22 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Manual Input'), findsOneWidget);
+      await tester.tap(find.text('confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Check the date, all measurements and your signed-in account.'), findsOneWidget);
+      verifyNever(() => mockReportsCollection.doc(any()));
+      await tester.tap(find.text('cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Manual Input'), findsNothing);
+      await tester.ensureVisible(find.text('Manual Entry'));
+      await tester.tap(find.text('Manual Entry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Manual Input'), findsOneWidget);
+      await tester.tap(find.text('cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      verifyNever(() => mockReportsCollection.doc(any()));
     });
   });
 }

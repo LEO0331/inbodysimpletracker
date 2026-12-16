@@ -12,3 +12,5 @@
 - 35ba517: exact resolved lockfile, scoped SDK migration baseline, visual golden harness, local tracing and agent governance.
 - Run 49728765072: Firebase emulator, Functions, formal passed; lockfile passed; analyzer caught one new initializing-formal lint (fixed f7b6b8b). Dependency checks 49728764971 passed. TLC 6253 generated / 1296 distinct states; SMT two UNSAT results.
 - Seeded service-level model tests use synthetic import/sync sequences and failure/retry against in-memory repositories; not a native crash proof.
+
+- Run 49729285573 / flutter job 153191263528 at 8792b61: 279 passed, five failed, two skipped. OCR review controllers were disposed before the dialog reverse transition ended; checkpoint UI test asserted superseded error wording. Fix awaits DialogRoute.completed, extends invalid/cancel/reopen regression, asserts preserved copy on uncertainty, and commits three reviewed synthetic layout golden baselines (Flutter test font). Removed temporary golden bootstrap; full quality rerun required.

@@ -110,9 +110,10 @@ class UploadPageState extends State<UploadPage> {
     final controllers = {for (final key in keys) key: TextEditingController(text: _parsedMetrics[key]?.toString() ?? '')};
     bool saving = false;
     String? error;
-    try {
-      await showDialog<void>(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
         context: context, barrierDismissible: false,
+        themes: InheritedTheme.capture(from: context, to: navigator.context),
         builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, update) => PopScope(
           canPop: !saving,
           child: AlertDialog(
@@ -151,7 +152,11 @@ class UploadPageState extends State<UploadPage> {
             ],
           ),
         )),
-      );
+    );
+    try {
+      await navigator.push(route);
+      // The pop result resolves before the reverse animation removes the fields.
+      await route.completed;
     } finally {
       for (final controller in controllers.values) { controller.dispose(); }
       _reviewOpen = false;
