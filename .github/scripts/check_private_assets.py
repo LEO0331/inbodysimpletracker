@@ -10,8 +10,9 @@ import sys
 PRIVATE_DIRECTORIES = {
     "apple_health_export", "private_health_data", "training_videos",
     "healthbackup", "health_backups", ".local", ".omx",
+    "checkpoint_journal", "playwright-report", "test-results",
 }
-PRIVATE_NAMES = {"export.xml", "export_cda.xml", "export.zip", "checkpoints.json"}
+PRIVATE_NAMES = {"export.xml", "export_cda.xml", "export.zip", "checkpoints.json", "test_bundle.dart"}
 PRIVATE_SUFFIXES = {
     ".healthbackup",
     ".mp4", ".mov", ".m4v", ".avi", ".mkv", ".webm", ".3gp",

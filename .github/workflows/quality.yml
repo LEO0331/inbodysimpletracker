@@ -1,0 +1,81 @@
+name: Engineering quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --fatal-infos --fatal-warnings --no-pub
+      - run: flutter test --no-pub --coverage
+      - name: Format baseline (advisory during migration)
+        run: dart format --output=none --set-exit-if-changed lib test tool integration_test patrol_test
+        continue-on-error: true
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - run: python3 .github/scripts/check_private_assets.py
+      - run: node tool/prepare_web_ocr.mjs
+      - run: flutter build web --release --no-pub --no-source-maps --no-web-resources-cdn --no-wasm-dry-run --base-href /inbodysimpletracker/
+      - run: python3 .github/scripts/check_private_assets.py --web-dir build/web
+  firebase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.11.1'
+      - run: npm ci --ignore-scripts
+      - run: npm ls --all
+      - run: npx --no-install firebase --version
+      - name: Firestore emulator contracts (synthetic demo project only)
+        env:
+          GCLOUD_PROJECT: demo-inbody-rules
+        run: npx --no-install firebase emulators:exec --only auth,firestore --project demo-inbody-rules "node --test tool/test_firestore_rules.mjs"
+      - name: CLI audit (document existing tooling exceptions)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+  functions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run lint
+      - name: Functions production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+  required-quality:
+    needs: [flutter, firebase, functions]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          FLUTTER: ${{ needs.flutter.result }}
+          FIREBASE: ${{ needs.firebase.result }}
+          FUNCTIONS: ${{ needs.functions.result }}
+        run: test "$FLUTTER" = success && test "$FIREBASE" = success && test "$FUNCTIONS" = success
