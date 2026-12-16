@@ -4,8 +4,9 @@ import 'dart:developer' as developer;
 enum OperationKind { reportSave, checkpointSave, vaultOperation }
 enum OperationOutcome { completed, rejected, uncertain }
 class OperationTrace {
-  OperationTrace(this.kind, {void Function(String)? sink, int Function()? elapsed})
-    : _sink = sink ?? _log, _elapsed = elapsed {
+  OperationTrace(OperationKind kind, {void Function(String)? sink, int Function()? elapsed})
+    : this._(kind, sink ?? _log, elapsed);
+  OperationTrace._(this.kind, this._sink, this._elapsed) {
     _clock.start();
   }
   final OperationKind kind;
