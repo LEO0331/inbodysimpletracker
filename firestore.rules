@@ -53,12 +53,13 @@ service cloud.firestore {
         && (d.get('durationMs', null) == null || (d.durationMs is int && d.durationMs >= 0 && d.durationMs <= 9007199254740991))
         && (d.get('rpe', null) == null || (d.rpe is number && d.rpe >= 1 && d.rpe <= 10))
         && (d.get('notes', null) == null || (d.notes is string && d.notes.size() <= 4000))
-        && (d.get('videoSha256', null) == null || (d.videoSha256 is string && d.videoSha256.matches('^[a-f0-9]{64}
+        && (d.get('videoSha256', null) == null || (d.videoSha256 is string && d.videoSha256.matches('^[a-f0-9]{64}$')));
+    }
+
+    match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(uid) && isSignupProfile();
-
-      // The Auth signup trigger may initialize the same profile first.
       allow update: if isOwner(uid) && isSignupProfile()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
 
@@ -67,33 +68,9 @@ service cloud.firestore {
         allow create: if isOwner(uid) && validReport();
         allow update: if isOwner(uid) && validReport() && request.resource.data == resource.data;
       }
-
       match /checkpoints/{checkpointId} {
         allow read, delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validCheckpoint();
-      }
-    }
-  }
-}
-)));
-    }
-
-    match /users/{uid} {
-      allow get: if isOwner(uid) || isAdmin();
-      allow list: if isAdmin();
-      allow create: if isOwner(uid) && isSignupProfile();
-
-      // The Auth signup trigger may initialize the same profile first.
-      allow update: if isOwner(uid) && isSignupProfile()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
-
-      match /reports/{reportId} {
-        allow read, delete: if isOwner(uid) || isAdmin();
-        allow create: if isOwner(uid);
-      }
-
-      match /checkpoints/{checkpointId} {
-        allow read, create, update, delete: if isOwner(uid);
       }
     }
   }

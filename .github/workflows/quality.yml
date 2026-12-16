@@ -20,7 +20,11 @@ jobs:
           flutter-version: '3.50.2'
           channel: stable
           cache: true
-      - run: flutter pub get --enforce-lockfile
+      - name: Resolve and report lockfile delta (blocking at end)
+        run: |
+          flutter pub get
+          git diff -- pubspec.lock
+          flutter pub get --enforce-lockfile
       - run: dart run tool/check_architecture.dart
       - run: flutter analyze --fatal-infos --fatal-warnings --no-pub
       - run: flutter test --no-pub --coverage
@@ -32,6 +36,9 @@ jobs:
       - run: node tool/prepare_web_ocr.mjs
       - run: flutter build web --release --no-pub --no-source-maps --no-web-resources-cdn --no-wasm-dry-run --base-href /inbodysimpletracker/
       - run: python3 .github/scripts/check_private_assets.py --web-dir build/web
+      - name: Require unchanged lockfile
+        if: always()
+        run: git diff --exit-code -- pubspec.lock
   firebase:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
