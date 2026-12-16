@@ -43,6 +43,23 @@ void main() {
     expect(ReportMeasurement.parse('invalid', 100), isA<InvalidMeasurement>());
     expect(normalizeHealthUnit(HealthMetric.hrvSdnn, 's', '1e308'), isNull);
   });
+  // Test the refinement directly: a zero weight in a full draft would also
+  // be rejected by the muscle <= weight invariant, masking a zero-guard mutant.
+  test('mutation contract: zero measurement rejected by refinement', () {
+    for (final raw in [0, 0.0, -0.0, '0', '0.0']) {
+      expect(ReportMeasurement.parse(raw, 100), isA<InvalidMeasurement>());
+    }
+    expect(ReportMeasurement.parse(0.01, 100), isA<RecordedMeasurement>());
+  });
+  test('mutation contract: muscle cannot exceed weight', () {
+    final raw = <String, Object?>{'weight': 70, 'bodyFatPercent': 20, 'muscleMass': 71, 'visceralFat': 5};
+    expect(ReportDraft(raw, DateTime.utc(2026)).isValid, isFalse);
+    expect(ReportDraft({...raw, 'muscleMass': 70}, DateTime.utc(2026)).isValid, isTrue);
+  });
+  test('mutation contract: overflow in unit conversion rejected', () {
+    expect(normalizeHealthUnit(HealthMetric.hrvSdnn, 's', '1e308'), isNull);
+    expect(normalizeHealthUnit(HealthMetric.hrvSdnn, 's', '0.05')?.value, 50);
+  });
   test('report identity is repeat-safe and owner-scoped', () {
     final raw = <String, dynamic>{'reportDate': '2026-01-01T10:00:00Z', 'weight': 70, 'bodyFatPercent': 20, 'muscleMass': 30, 'visceralFat': 5};
     final a = InbodyReport.tryValidated('', raw)!;
