@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inbodysimpletracker/core/utils/operation_trace.dart';
 import 'package:inbodysimpletracker/core/utils/inbody_parser.dart';
 import 'package:inbodysimpletracker/core/utils/health_units.dart';
 import 'package:inbodysimpletracker/core/utils/health_aggregation.dart';
@@ -11,6 +12,13 @@ import 'package:inbodysimpletracker/data/services/firestore_service.dart';
 import 'package:inbodysimpletracker/data/services/health_daily_cache.dart';
 
 void main() {
+  test('operation tracing is fixed-vocabulary and deterministic', () {
+    final events = <String>[];
+    final trace = OperationTrace(OperationKind.reportSave, sink: events.add, elapsed: () => 12);
+    trace.finish(OperationOutcome.uncertain);
+    trace.finish(OperationOutcome.completed);
+    expect(events, ['operation=reportSave outcome=uncertain elapsed_ms=12']);
+  });
   test('synthetic OCR golden: missing values and dates remain absent', () {
     expect(InbodyParser.parseCandidate('Weight 70.5'), {
       'weight': 70.5, 'bodyFatPercent': null, 'muscleMass': null, 'visceralFat': null, 'reportDate': null,

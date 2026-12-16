@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../core/utils/health_aggregation.dart';
+import '../../core/utils/operation_trace.dart';
 import '../../data/models/health_observation.dart';
 import '../../data/services/health_repository.dart';
 import '../../data/services/health_import_service.dart';
@@ -75,17 +76,22 @@ class HealthProvider extends ChangeNotifier {
   }) async {
     if (_disposed || busy || (needsUnlock && !unlocked)) return;
     busy = true;
+    final trace = OperationTrace(OperationKind.vaultOperation);
+    var outcome = OperationOutcome.completed;
     error = null;
     resultMessage = null;
     _notify();
     try {
       await action();
     } on HealthKitException catch (failure) {
+      outcome = OperationOutcome.rejected;
       if (unlocked && !_lockRequested && !_disposed) error = failure.message;
     } catch (_) {
+      outcome = OperationOutcome.rejected;
       error =
           'The local operation could not be completed. Your source file has not been changed. Retry after reopening the vault.';
     } finally {
+      trace.finish(outcome);
       progress = null;
       _importer = null;
       healthKitProgress = null;

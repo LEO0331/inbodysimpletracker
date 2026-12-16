@@ -20,14 +20,22 @@ jobs:
           flutter-version: '3.50.2'
           channel: stable
           cache: true
-      - name: Resolve and report lockfile delta (blocking at end)
-        run: |
-          flutter pub get
-          git diff -- pubspec.lock
-          flutter pub get --enforce-lockfile
+      - run: flutter pub get --enforce-lockfile
       - run: dart run tool/check_architecture.dart
-      - run: flutter analyze --fatal-infos --fatal-warnings --no-pub
+      - run: python3 tool/check_analyzer.py
+      - name: Generate synthetic goldens only if baseline is absent (not acceptance)
+        run: |
+          if [ ! -f test/goldens/report_card.png ]; then
+            flutter test --no-pub --update-goldens test/visual_golden_test.dart
+            for file in test/goldens/*.png; do
+              printf 'GOLDEN_BASE64 %s ' "$file"
+              base64 -w0 "$file"
+              printf '\n'
+            done
+          fi
       - run: flutter test --no-pub --coverage
+      - name: Require checked-in golden baselines
+        run: git ls-files --error-unmatch test/goldens/report_card.png test/goldens/empty_chart.png test/goldens/locked_vault.png
       - run: python3 tool/mutation_smoke.py
       - run: dart run tool/codemod_report_parser.dart
       - name: Format baseline (advisory during migration)

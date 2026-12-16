@@ -28,8 +28,10 @@ class CheckpointService implements CheckpointRepository {
   CollectionReference<Map<String, dynamic>> _collection(String uid) =>
       _db.collection('users').doc(uid).collection('checkpoints');
 
+  @override
   String createId(String uid) => _collection(uid).doc().id;
 
+  @override
   Stream<List<TrainingCheckpoint>> getCheckpoints(String uid) =>
       _collection(uid)
           .snapshots(includeMetadataChanges: true)
@@ -45,6 +47,7 @@ class CheckpointService implements CheckpointRepository {
             ),
           );
 
+  @override
   Future<void> saveCheckpoint(String uid, TrainingCheckpoint checkpoint) =>
       _collection(uid).doc(checkpoint.id).set(checkpoint.toMap());
 
@@ -54,6 +57,7 @@ class CheckpointService implements CheckpointRepository {
     return doc.exists && !doc.metadata.hasPendingWrites;
   }
 
+  @override
   Future<void> deleteCheckpoint(String uid, String id) =>
       _collection(uid).doc(id).delete();
 }
