@@ -33,6 +33,7 @@ dependencies:
   crypto: ^3.0.7
 
 dev_dependencies:
+  analyzer: 10.0.1
   flutter_test:
     sdk: flutter
   integration_test:

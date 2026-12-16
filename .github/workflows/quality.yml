@@ -15,12 +15,13 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
-          flutter-version: '3.44.0'
+          flutter-version: '3.50.2'
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - run: dart run tool/check_architecture.dart
       - run: flutter analyze --fatal-infos --fatal-warnings --no-pub
       - run: flutter test --no-pub --coverage
       - name: Format baseline (advisory during migration)
@@ -44,6 +45,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm ls --all
       - run: npx --no-install firebase --version
+      - name: Use Java 21 for Firebase emulators
+        run: |
+          test -x "$JAVA_HOME_21_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
       - name: Firestore emulator contracts (synthetic demo project only)
         env:
           GCLOUD_PROJECT: demo-inbody-rules

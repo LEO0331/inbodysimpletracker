@@ -25,7 +25,7 @@ jobs:
     env:
       BASE_HREF: /inbodysimpletracker/
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -36,9 +36,9 @@ jobs:
           python3 .github/scripts/check_private_assets.py
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
         with:
-          flutter-version: '3.44.0'
+          flutter-version: '3.50.2'
           channel: 'stable'
           cache: true
 

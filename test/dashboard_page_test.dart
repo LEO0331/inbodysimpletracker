@@ -120,6 +120,7 @@ void main() {
         'weight': 80.0,
         'bodyFatPercent': 20.0,
         'muscleMass': 40.0,
+        'visceralFat': 5.0,
       });
       when(() => mockSnapshot.docs).thenReturn([mockDoc]);
 
