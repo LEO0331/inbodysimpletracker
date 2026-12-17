@@ -1,3 +1,6 @@
+import com.android.build.api.dsl.ApplicationExtension
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -8,6 +11,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Flutter 3.50.2 discovers the namespace by parsing a literal android block.
+// A script-local function shadows AGP's deprecated generated DSL accessor,
+// while configuring the same public ApplicationExtension used by Flutter.
+fun android(configure: ApplicationExtension.() -> Unit) {
+    configure(project.extensions.getByType(ApplicationExtension::class.java))
+}
+
 android {
     namespace = "com.example.inbodysimpletracker"
     compileSdk = flutter.compileSdkVersion
@@ -16,10 +26,6 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
     defaultConfig {
@@ -34,12 +40,19 @@ android {
     }
 
     buildTypes {
-        release {
+        getByName("release") {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+// Keep Kotlin bytecode aligned with Java compileOptions.
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
     }
 }
 

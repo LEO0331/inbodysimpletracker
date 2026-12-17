@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/training_checkpoint.dart';
+import 'checkpoint_repository.dart';
 
 /// Decode acknowledged metadata while retaining older records without dates.
 List<TrainingCheckpoint> decodeCheckpointSnapshotRecords(
@@ -18,7 +19,7 @@ List<TrainingCheckpoint> decodeCheckpointSnapshotRecords(
   return checkpoints;
 }
 
-class CheckpointService {
+class CheckpointService implements CheckpointRepository {
   final FirebaseFirestore? _providedDb;
   FirebaseFirestore get _db => _providedDb ?? FirebaseFirestore.instance;
 
@@ -27,8 +28,10 @@ class CheckpointService {
   CollectionReference<Map<String, dynamic>> _collection(String uid) =>
       _db.collection('users').doc(uid).collection('checkpoints');
 
+  @override
   String createId(String uid) => _collection(uid).doc().id;
 
+  @override
   Stream<List<TrainingCheckpoint>> getCheckpoints(String uid) =>
       _collection(uid)
           .snapshots(includeMetadataChanges: true)
@@ -44,9 +47,17 @@ class CheckpointService {
             ),
           );
 
+  @override
   Future<void> saveCheckpoint(String uid, TrainingCheckpoint checkpoint) =>
       _collection(uid).doc(checkpoint.id).set(checkpoint.toMap());
 
+  /// A server-only read: cached absence is not evidence of a failed write.
+  Future<bool> confirmedCheckpoint(String uid, String id) async {
+    final doc = await _collection(uid).doc(id).get(const GetOptions(source: Source.server));
+    return doc.exists && !doc.metadata.hasPendingWrites;
+  }
+
+  @override
   Future<void> deleteCheckpoint(String uid, String id) =>
       _collection(uid).doc(id).delete();
 }

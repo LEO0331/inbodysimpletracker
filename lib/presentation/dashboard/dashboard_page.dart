@@ -116,10 +116,11 @@ class _DashboardPageState extends State<DashboardPage> {
             try {
               final data = doc.data() as Map<String, dynamic>?;
               if (data != null) {
-                allReports.add(InbodyReport.fromMap(doc.id, data));
+                final report = InbodyReport.tryValidated(doc.id, data);
+                 if (report != null) allReports.add(report);
               }
-            } catch (e) {
-              developer.log("Parsing error", error: e);
+            } catch (_) {
+               developer.log('report_decode_failed');
             }
           }
 

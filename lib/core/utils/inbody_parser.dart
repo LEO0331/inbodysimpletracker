@@ -1,9 +1,16 @@
+import '../../data/models/report_measurement.dart';
+
 class InbodyParser {
   /// Parses the recognized text from OCR or PDF into a map of metrics.
+  // Legacy compatibility reader; never use for persistence.
   static Map<String, dynamic> parse(String text) {
+    final raw = parseCandidate(text);
+    return {for (final entry in raw.entries) entry.key: entry.value ?? (entry.key == 'reportDate' ? DateTime.now().toIso8601String() : 0.0)};
+  }
+  static Map<String, dynamic> parseCandidate(String text) {
     final normalizedText = text.replaceAll('：', ':');
 
-    double getValue(List<RegExp> regexes) {
+    double? getValue(List<RegExp> regexes) {
       for (final regex in regexes) {
         final match = regex.firstMatch(normalizedText);
         if (match == null) continue;
@@ -15,25 +22,27 @@ class InbodyParser {
         if (value != null) return value;
       }
 
-      return 0.0;
+      return null;
     }
 
-    String getReportDate() {
+    String? getReportDate() {
       final regex = RegExp(
         r'(\d{4})[./-](\d{1,2})[./-](\d{1,2})\.?\s+(\d{1,2}):(\d{2})',
       );
       final match = regex.firstMatch(normalizedText);
-      if (match == null) return DateTime.now().toIso8601String();
+      if (match == null) return null;
 
       final year = int.parse(match.group(1)!);
       final month = int.parse(match.group(2)!);
       final day = int.parse(match.group(3)!);
       final hour = int.parse(match.group(4)!);
       final minute = int.parse(match.group(5)!);
-      return DateTime(year, month, day, hour, minute).toIso8601String();
+      final date = DateTime(year, month, day, hour, minute);
+      if (date.year != year || date.month != month || date.day != day || date.hour != hour || date.minute != minute) return null;
+      return parseReportDate(date.toIso8601String())?.toIso8601String();
     }
 
-    double getVisceralFat() {
+    double? getVisceralFat() {
       final value = getValue([
         RegExp(r'(?:內臟脂肪級別|内脏脂肪级别)[^\d]{0,20}(\d+(?:\.\d+)?)'),
         RegExp(
@@ -42,13 +51,13 @@ class InbodyParser {
         ),
       ]);
 
-      if (value != 0.0) return value;
+      if (value != null) return value;
 
       final regex = RegExp(
         r'(?:內臟脂肪級別|内脏脂肪级别)[\s\S]{0,30}?級別[^\d]{0,10}(\d+(?:\.\d+)?)',
       );
       final match = regex.firstMatch(normalizedText);
-      return match != null ? (double.tryParse(match.group(1)!) ?? 0.0) : 0.0;
+      return match != null ? double.tryParse(match.group(1)!) : null;
     }
 
     return {

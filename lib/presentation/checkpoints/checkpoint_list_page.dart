@@ -160,6 +160,8 @@ class _CheckpointListPageState extends State<CheckpointListPage> {
               ],
             ),
           ),
+          if (provider.pendingRecoveryCount > 0 || provider.recoveryUnavailable)
+            TextButton(onPressed: provider.reconcilePending, child: const Text('Checkpoint recovery pending — check server history')),
           if (provider.error != null)
             Padding(
               padding: const EdgeInsets.all(16),

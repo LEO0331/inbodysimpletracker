@@ -118,11 +118,12 @@ class MqttProvider with ChangeNotifier {
     try {
       final Map<String, dynamic> data = jsonDecode(rawJson);
 
-      final newReport = InbodyReport.fromMap(
+      final newReport = InbodyReport.tryValidated(
         "mqtt_${DateTime.now().millisecondsSinceEpoch}",
         data,
       );
 
+      if (newReport == null) return;
       mqttReports.insert(0, newReport);
       _notifyIfActive();
 

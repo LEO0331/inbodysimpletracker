@@ -124,6 +124,7 @@ void main() {
       await mqttProvider.initMqtt('uid_123');
 
       final jsonStr = jsonEncode({
+        'reportDate': '2026-01-01T10:00:00Z',
         'weight': 70.0,
         'bodyFatPercent': 15.0,
         'muscleMass': 35.0,

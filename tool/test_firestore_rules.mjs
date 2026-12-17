@@ -116,10 +116,17 @@ test('Firestore keeps signup, owner data and admin operations within their acces
   await read(403, 'users', other.token);
 
   const date = { timestampValue: '2026-11-17T08:00:00Z' };
-  await patch(200, report, owner.token, { reportDate: date, weight: { doubleValue: 70 } });
-  await patch(200, `${report}-owner`, owner.token, { reportDate: date });
-  await patch(200, checkpoint, owner.token, { checkpointDate: date, exerciseName: { stringValue: 'Squat' } });
-  await patch(200, checkpoint, owner.token, { checkpointDate: date, exerciseName: { stringValue: 'Bench press' } });
+  const reportFields = { reportDate: date, weight: { doubleValue: 70 }, bodyFatPercent: { doubleValue: 20 }, muscleMass: { doubleValue: 30 }, visceralFat: { doubleValue: 5 } };
+  await patch(200, report, owner.token, reportFields);
+  await patch(200, report, owner.token, reportFields);
+  await patch(403, report, owner.token, { ...reportFields, weight: { doubleValue: 71 } });
+  await patch(403, `${report}-bad`, owner.token, { reportDate: date });
+  await patch(403, `${report}-bad`, owner.token, { ...reportFields, bodyFatPercent: { doubleValue: 101 } });
+  await patch(200, `${report}-owner`, owner.token, reportFields);
+  const checkpointFields = { checkpointDate: date, exerciseName: { stringValue: 'Squat' }, side: { stringValue: 'bilateral' }, cameraAngle: { stringValue: 'side' }, loadUnit: { stringValue: 'kg' }, localVideoPath: { stringValue: 'sample.mp4' }, originalFileName: { stringValue: 'sample.mp4' }, createdAt: date, updatedAt: date };
+  await patch(200, checkpoint, owner.token, checkpointFields);
+  await patch(403, checkpoint, owner.token, { ...checkpointFields, reps: { integerValue: '-1' } });
+  await patch(200, checkpoint, owner.token, { ...checkpointFields, exerciseName: { stringValue: 'Bench press' } });
 
   for (const collection of ['reports', 'checkpoints']) {
     await read(200, `${owner.profile}/${collection}`, owner.token);

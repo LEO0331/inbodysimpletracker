@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -109,6 +110,40 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, null);
+  });
+
+  test('seeded synchronization model: failed transaction then replay (seed 1729)', () async {
+    final random = Random(1729);
+    final repository = FakeRepository();
+    final client = FakeClient();
+    final service = HealthKitRefreshService(repository, client: client);
+    final model = <String, double>{};
+    String? expectedCursor;
+    for (var operation = 1; operation <= 40; operation++) {
+      final id = 'hk:steps:00000000-0000-0000-0000-${(1 + random.nextInt(8)).toString().padLeft(12, '0')}';
+      final deletion = random.nextBool();
+      final value = (1 + random.nextInt(100)).toDouble();
+      final next = page(operation, samples: deletion ? [] : [sample(id: id, value: value)], deleted: deletion ? [id] : []);
+      if (random.nextInt(3) == 0) {
+        repository.failCommit = true;
+        client.pages.add(next);
+        await expectLater(service.refresh([HealthMetric.steps]), throwsA(isA<HealthKitException>()));
+        expect(repository.anchor, expectedCursor);
+        expect(repository.stored.map((key, row) => MapEntry(key, row.value)), model);
+        repository.failCommit = false;
+      }
+      client.pages.add(next);
+      await service.refresh([HealthMetric.steps]);
+      expect(client.requestedAnchors.last, expectedCursor);
+      expectedCursor = anchor(operation);
+      if (deletion) {
+        model.remove(id);
+      } else {
+        model[id] = value;
+      }
+      expect(repository.anchor, expectedCursor, reason: 'seed 1729 operation $operation');
+      expect(repository.stored.map((key, row) => MapEntry(key, row.value)), model);
+    }
   });
 
   test('unsupported platforms do not invoke the native channel', () async {

@@ -203,9 +203,11 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Unable to save checkpoint metadata'),
+        find.textContaining('Checkpoint metadata outcome is uncertain'),
         findsOneWidget,
       );
+      expect(find.textContaining('managed video was retained'), findsOneWidget);
+      verifyNever(() => videos.deleteVideo(any(), checkpointId: any(named: 'checkpointId')));
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Retry'), findsOneWidget);

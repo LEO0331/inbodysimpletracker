@@ -18,22 +18,59 @@ service cloud.firestore {
         && profile.createdAt == request.time;
     }
 
+    function numberBetween(v, lo, hi) {
+      return v is number && v > lo && v <= hi;
+    }
+    function validReport() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['reportDate','weight','bodyFatPercent','muscleMass','visceralFat'])
+        && d.keys().hasOnly(['reportDate','weight','bodyFatPercent','muscleMass','visceralFat'])
+        && d.reportDate is timestamp
+        && d.reportDate >= timestamp.date(1900,1,1)
+        && d.reportDate < timestamp.date(2201,1,1)
+        && numberBetween(d.weight, 0, 1000)
+        && numberBetween(d.bodyFatPercent, 0, 100)
+        && numberBetween(d.muscleMass, 0, d.weight)
+        && numberBetween(d.visceralFat, 0, 1000);
+    }
+    function optionalCount(v) {
+      return v == null || (v is int && v > 0 && v <= 9007199254740991);
+    }
+    function validCheckpoint() {
+      let d = request.resource.data;
+      return d.keys().hasAll(['checkpointDate','exerciseName','side','cameraAngle','loadUnit','localVideoPath','originalFileName','createdAt','updatedAt'])
+        && d.keys().hasOnly(['checkpointDate','exerciseName','side','cameraAngle','load','loadUnit','sets','reps','rpe','notes','localVideoPath','originalFileName','fileSizeBytes','durationMs','videoSha256','createdAt','updatedAt'])
+        && d.checkpointDate is timestamp && d.createdAt is timestamp && d.updatedAt is timestamp
+        && d.exerciseName is string && d.exerciseName.size() > 0 && d.exerciseName.size() <= 120
+        && d.side in ['left','right','bilateral','notApplicable']
+        && d.cameraAngle in ['front','side','rear','oblique','other']
+        && d.loadUnit is string && d.loadUnit.size() <= 20
+        && d.localVideoPath is string && d.localVideoPath.size() <= 1024
+        && d.originalFileName is string && d.originalFileName.size() <= 1024
+        && (d.get('load', null) == null || numberBetween(d.load, 0, 1000000))
+        && optionalCount(d.get('sets', null)) && optionalCount(d.get('reps', null))
+        && optionalCount(d.get('fileSizeBytes', null))
+        && (d.get('durationMs', null) == null || (d.durationMs is int && d.durationMs >= 0 && d.durationMs <= 9007199254740991))
+        && (d.get('rpe', null) == null || (d.rpe is number && d.rpe >= 1 && d.rpe <= 10))
+        && (d.get('notes', null) == null || (d.notes is string && d.notes.size() <= 4000))
+        && (d.get('videoSha256', null) == null || (d.videoSha256 is string && d.videoSha256.matches('^[a-f0-9]{64}$')));
+    }
+
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
       allow create: if isOwner(uid) && isSignupProfile();
-
-      // The Auth signup trigger may initialize the same profile first.
       allow update: if isOwner(uid) && isSignupProfile()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['createdAt']);
 
       match /reports/{reportId} {
         allow read, delete: if isOwner(uid) || isAdmin();
-        allow create: if isOwner(uid);
+        allow create: if isOwner(uid) && validReport();
+        allow update: if isOwner(uid) && validReport() && request.resource.data == resource.data;
       }
-
       match /checkpoints/{checkpointId} {
-        allow read, create, update, delete: if isOwner(uid);
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validCheckpoint();
       }
     }
   }

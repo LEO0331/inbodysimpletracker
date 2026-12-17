@@ -1,0 +1,115 @@
+name: Engineering quality
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  flutter:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc
+        with:
+          flutter-version: '3.50.2'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run tool/check_architecture.dart
+      - run: python3 tool/check_analyzer.py
+      - name: Require checked-in golden baselines
+        run: git ls-files --error-unmatch test/goldens/report_card.png test/goldens/empty_chart.png test/goldens/locked_vault.png
+      - run: flutter test --no-pub --coverage
+      - run: python3 tool/mutation_smoke.py
+      - run: dart run tool/codemod_report_parser.dart
+      - name: Format baseline (advisory during migration)
+        run: dart format --output=none --set-exit-if-changed lib test tool integration_test patrol_test
+        continue-on-error: true
+      - run: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+      - run: python3 .github/scripts/check_private_assets.py
+      - run: node tool/prepare_web_ocr.mjs
+      - run: flutter build web --release --no-pub --no-source-maps --no-web-resources-cdn --no-wasm-dry-run --base-href /inbodysimpletracker/
+      - run: python3 .github/scripts/check_private_assets.py --web-dir build/web
+      - name: Require unchanged lockfile
+        if: always()
+        run: git diff --exit-code -- pubspec.lock
+  firebase:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.11.1'
+      - run: npm ci --ignore-scripts
+      - run: npm ls --all
+      - run: npx --no-install firebase --version
+      - name: Use Java 21 for Firebase emulators
+        run: |
+          test -x "$JAVA_HOME_21_X64/bin/java"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - name: Firestore emulator contracts (synthetic demo project only)
+        env:
+          GCLOUD_PROJECT: demo-inbody-rules
+        run: npx --no-install firebase emulators:exec --only auth,firestore --project demo-inbody-rules "node --test tool/test_firestore_rules.mjs"
+      - name: CLI audit (document existing tooling exceptions)
+        run: npm audit --audit-level=high
+        continue-on-error: true
+  functions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: functions
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.23.5'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run lint
+      - name: Functions production dependency audit
+        run: npm audit --omit=dev --audit-level=high
+  formal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Bounded TLA+ model
+        run: |
+          curl --fail --location --retry 2 --output "$RUNNER_TEMP/tla2tools.jar" https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+          echo "bee4a54f3ee3d4afc347c3240ec2d9e93b075104  $RUNNER_TEMP/tla2tools.jar" | sha1sum -c -
+          cd formal
+          java -jar "$RUNNER_TEMP/tla2tools.jar" -workers 1 -config VaultProtocols.cfg VaultProtocols.tla
+      - name: SMT report constraints
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y z3
+          result="$(z3 formal/measurement.smt2)"
+          printf '%s\n' "$result"
+          test "$result" = "$(printf 'unsat\nunsat')"
+  required-quality:
+    needs: [flutter, firebase, functions, formal]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          FLUTTER: ${{ needs.flutter.result }}
+          FIREBASE: ${{ needs.firebase.result }}
+          FUNCTIONS: ${{ needs.functions.result }}
+          FORMAL: ${{ needs.formal.result }}
+        run: test "$FLUTTER" = success && test "$FIREBASE" = success && test "$FUNCTIONS" = success && test "$FORMAL" = success

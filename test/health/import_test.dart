@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
@@ -69,6 +70,29 @@ Stream<List<int>> _chunks(String text, {int chunkSize = 7}) async* {
 }
 
 void main() {
+  test('seeded import model: commit, cancellation, retry (seed 1729)', () async {
+    final random = Random(1729);
+    final repository = _Repository();
+    final service = HealthImportService(repository);
+    final model = <double>{};
+    for (var operation = 0; operation < 40; operation++) {
+      final values = List.generate(1 + random.nextInt(5), (_) => 60 + random.nextInt(20));
+      final xml = '<HealthData>${values.map((v) => _record(value: '$v')).join()}</HealthData>';
+      final abort = random.nextInt(4) == 0;
+      repository.afterAppend = abort ? service.cancel : null;
+      final chunk = 1 + random.nextInt(67);
+      if (abort) {
+        await expectLater(service.importStream(_chunks(xml, chunkSize: chunk)), throwsA(isA<HealthImportException>()));
+      } else {
+        await service.importStream(_chunks(xml, chunkSize: chunk));
+        model.addAll(values.map((v) => v.toDouble()));
+      }
+      expect(repository.committed.values.map((v) => v.value).toSet(), model,
+          reason: 'seed 1729 operation $operation');
+      expect(repository.committed.length, model.length);
+      expect(repository.staged, isEmpty);
+    }
+  });
   test(
     'equivalent original timestamps canonicalize to the same sample identity',
     () async {

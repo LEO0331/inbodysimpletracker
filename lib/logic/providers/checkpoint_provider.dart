@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import '../../core/utils/checkpoint_validation.dart';
 import '../../data/models/training_checkpoint.dart';
 import '../../data/services/checkpoint_service.dart';
+import '../../data/services/checkpoint_repository.dart';
+import '../../data/services/checkpoint_journal.dart';
 import '../../data/services/local_video_service.dart';
 
 class CheckpointOperationException implements Exception {
@@ -23,7 +25,10 @@ class CheckpointOperationException implements Exception {
 
 class CheckpointProvider extends ChangeNotifier {
   final String uid;
-  final CheckpointService _checkpointService;
+  final CheckpointRepository _checkpointService;
+  final CheckpointJournal? _journal;
+  int pendingRecoveryCount = 0;
+  bool recoveryUnavailable = false;
   final LocalVideoService localVideoService;
   final int maxVideoBytes;
   final bool metadataIsLocal;
@@ -37,11 +42,13 @@ class CheckpointProvider extends ChangeNotifier {
 
   CheckpointProvider({
     required this.uid,
-    CheckpointService? checkpointService,
+    CheckpointRepository? checkpointService,
+    CheckpointJournal? journal,
     LocalVideoService? localVideoService,
     this.maxVideoBytes = defaultMaxVideoBytes,
     this.metadataIsLocal = false,
-  }) : _checkpointService = checkpointService ?? CheckpointService(),
+  }) : _journal = journal ?? (checkpointService == null && !metadataIsLocal ? createCheckpointJournal() : null),
+       _checkpointService = checkpointService ?? CheckpointService(),
        localVideoService = localVideoService ?? LocalVideoService() {
     _subscription = _checkpointService
         .getCheckpoints(uid)
@@ -66,6 +73,27 @@ class CheckpointProvider extends ChangeNotifier {
             _notify();
           },
         );
+    if (_journal != null) unawaited(reconcilePending());
+  }
+
+  Future<void> reconcilePending() async {
+    final journal = _journal;
+    if (journal == null || _disposed || isSaving) return;
+    try {
+      final pending = await journal.pending(uid);
+      final service = _checkpointService;
+      if (service is CheckpointService) {
+        for (final entry in pending.entries) {
+          if (_disposed) return;
+          if (entry.value == CheckpointStage.pendingMetadata && await service.confirmedCheckpoint(uid, entry.key)) {
+            await journal.clear(uid, entry.key);
+          }
+        }
+      }
+      pendingRecoveryCount = (await journal.pending(uid)).length;
+      recoveryUnavailable = false;
+    } catch (_) { recoveryUnavailable = true; }
+    _notify();
   }
 
   void _notify() {
@@ -157,12 +185,14 @@ class CheckpointProvider extends ChangeNotifier {
         }
       }
       id = _checkpointService.createId(uid);
+      await _journal?.record(uid, id, CheckpointStage.pendingCopy);
       localPath = await localVideoService.copyVideo(
         checkpointId: id,
         sourcePath: video.path!,
         originalFileName: video.name,
         maxSizeBytes: maxVideoBytes,
       );
+      await _journal?.record(uid, id, CheckpointStage.copied);
       if (fingerprint != null) {
         final copiedPath = await localVideoService.resolvePath(
           localPath,
@@ -200,8 +230,10 @@ class CheckpointProvider extends ChangeNotifier {
         createdAt: now,
         updatedAt: now,
       );
+      await _journal?.record(uid, id, CheckpointStage.pendingMetadata);
       savingMetadata = true;
       await _checkpointService.saveCheckpoint(uid, checkpoint);
+      try { await _journal?.clear(uid, id); } catch (_) { recoveryUnavailable = true; }
       if (!_disposed) {
         checkpoints.removeWhere((item) => item.id == checkpoint.id);
         checkpoints.add(checkpoint);
@@ -214,6 +246,10 @@ class CheckpointProvider extends ChangeNotifier {
           'Video copy failed. Cleanup also failed, so a local video copy may remain on this device.',
         );
       }
+      if (savingMetadata && !metadataIsLocal) {
+        pendingRecoveryCount++;
+        throw const CheckpointOperationException('Checkpoint metadata outcome is uncertain. The managed video was retained; review checkpoint history before retrying.');
+      }
       if (localPath != null) {
         try {
           await localVideoService.deleteVideo(localPath, checkpointId: id);
@@ -223,13 +259,14 @@ class CheckpointProvider extends ChangeNotifier {
           );
         }
       }
+      if (id != null) { try { await _journal?.clear(uid, id); } catch (_) { recoveryUnavailable = true; } }
       if (_disposed) throw StateError('This checkpoint session has ended.');
       if (exception is ArgumentError) rethrow;
       throw CheckpointOperationException(
         metadataIsLocal
             ? 'Unable to save checkpoint. Your original video was kept; please try again.'
             : savingMetadata
-            ? 'Unable to save checkpoint metadata. The local copy was removed; please try again.'
+            ? 'Unable to save checkpoint metadata. Review checkpoint history before retrying.'
             : 'Unable to copy the selected video. Check that the file is available and the device has enough storage, then try again.',
       );
     } finally {

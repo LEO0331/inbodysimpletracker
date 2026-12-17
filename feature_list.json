@@ -1,0 +1,146 @@
+[
+  {
+    "id": "IB-01",
+    "title": "Quality and deploy gates",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-02",
+    "title": "Validated measurements",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-03",
+    "title": "OCR review",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-04",
+    "title": "Firestore schemas",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-05",
+    "title": "Native acceptance",
+    "status": "blocked-device",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-06",
+    "title": "Privacy and MQTT cleanup",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-07",
+    "title": "Report idempotency",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-08",
+    "title": "Checkpoint Saga",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-09",
+    "title": "Module boundaries",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-10",
+    "title": "Strict analysis",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-11",
+    "title": "Architecture checks",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-12",
+    "title": "Integration tests",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-13",
+    "title": "Reproducible builds",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-14",
+    "title": "Properties/fuzzing",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-15",
+    "title": "Golden tests",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-16",
+    "title": "Differential tests",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-17",
+    "title": "Model-based tests",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-18",
+    "title": "Mutation tests",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-19",
+    "title": "Codemods and cleanup",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-20",
+    "title": "Observability",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-21",
+    "title": "Deterministic simulation",
+    "status": "partial",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-22",
+    "title": "TLA+",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-23",
+    "title": "SMT/contracts",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  },
+  {
+    "id": "IB-24",
+    "title": "Agent governance",
+    "status": "candidate",
+    "acceptance": "Review scope in docs/engineering-readiness.md and verify against final PR head; candidate does not mean passed."
+  }
+]

@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'report_measurement.dart';
 
 class InbodyReport {
   final String id;
@@ -17,6 +18,16 @@ class InbodyReport {
     required this.visceralFat,
   });
 
+  bool get isValid => ReportDraft(toMap(), reportDate).isValid;
+  static InbodyReport? tryValidated(String id, Map<String, dynamic>? map) {
+    if (map == null) return null;
+    final raw = map['reportDate'];
+    final date = raw is Timestamp ? raw.toDate() : raw is String ? parseReportDate(raw) : null;
+    final draft = ReportDraft(map, date);
+    if (!draft.isValid || date == null) return null;
+    final v = draft.validatedValues();
+    return InbodyReport(id: id, reportDate: date, weight: v['weight']!, bodyFatPercent: v['bodyFatPercent']!, muscleMass: v['muscleMass']!, visceralFat: v['visceralFat']!);
+  }
   Map<String, dynamic> toMap() => {
         "reportDate": Timestamp.fromDate(reportDate),
         "weight": weight,
