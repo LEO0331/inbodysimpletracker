@@ -54,4 +54,4 @@ jobs:
             flutter test --no-pub integration_test/health_vault_native_test.dart -d emulator-5554
       - name: Require unchanged Android build configuration and lockfile
         if: always()
-        run: git diff --exit-code -- android/settings.gradle.kts android/app/build.gradle.kts android/gradle.properties android/gradle/wrapper/gradle-wrapper.properties pubspec.lock
+        run: git diff --exit-code -- android/settings.gradle.kts android/build.gradle.kts android/app/build.gradle.kts android/gradle.properties android/gradle/wrapper/gradle-wrapper.properties pubspec.lock
